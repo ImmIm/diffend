@@ -1,0 +1,127 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://github.com/kiryl/diffend/core/schemas/quiz.schema.json",
+  "title": "diffend quiz.json",
+  "description": "Session-side quiz contract. Includes rubrics and is NEVER served to the browser. Produced by the quiz-generator subagent; consumed by delivery and grading.",
+  "oneOf": [
+    { "$ref": "#/definitions/quiz" },
+    { "$ref": "#/definitions/skip" }
+  ],
+  "definitions": {
+    "skip": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["skip", "reason"],
+      "properties": {
+        "skip": { "const": true },
+        "reason": { "type": "string", "minLength": 1 }
+      }
+    },
+    "quiz": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["meta", "questions"],
+      "properties": {
+        "meta": { "$ref": "#/definitions/meta" },
+        "questions": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "oneOf": [
+              { "$ref": "#/definitions/mcq" },
+              { "$ref": "#/definitions/tf" },
+              { "$ref": "#/definitions/open" }
+            ]
+          }
+        }
+      }
+    },
+    "meta": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["created", "base", "head_sha", "difficulty", "files", "lines"],
+      "properties": {
+        "created": { "type": "string", "format": "date-time" },
+        "base": { "type": "string", "minLength": 1 },
+        "head_sha": { "type": "string" },
+        "difficulty": { "type": "string", "enum": ["easy", "medium", "hard"] },
+        "files": { "type": "integer", "minimum": 0 },
+        "lines": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "chunk_ref": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["file", "lines"],
+      "properties": {
+        "file": { "type": "string", "minLength": 1 },
+        "lines": {
+          "type": "array",
+          "items": { "type": "integer", "minimum": 0 },
+          "minItems": 2,
+          "maxItems": 2
+        }
+      }
+    },
+    "mcq": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "type", "prompt", "chunk_ref", "options", "answer", "explanation"],
+      "properties": {
+        "id": { "type": "string", "pattern": "^q[0-9]+$" },
+        "type": { "const": "mcq" },
+        "prompt": { "type": "string", "minLength": 1 },
+        "chunk_ref": { "$ref": "#/definitions/chunk_ref" },
+        "options": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1 },
+          "minItems": 2,
+          "maxItems": 4
+        },
+        "answer": { "type": "integer", "minimum": 0 },
+        "explanation": { "type": "string", "minLength": 1 }
+      }
+    },
+    "tf": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "type", "prompt", "chunk_ref", "answer", "explanation"],
+      "properties": {
+        "id": { "type": "string", "pattern": "^q[0-9]+$" },
+        "type": { "const": "tf" },
+        "prompt": { "type": "string", "minLength": 1 },
+        "chunk_ref": { "$ref": "#/definitions/chunk_ref" },
+        "answer": { "type": "boolean" },
+        "explanation": { "type": "string", "minLength": 1 }
+      }
+    },
+    "open": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "type", "prompt", "rubric"],
+      "anyOf": [
+        { "required": ["chunk"] },
+        { "required": ["chunk_ref"] }
+      ],
+      "properties": {
+        "id": { "type": "string", "pattern": "^q[0-9]+$" },
+        "type": { "const": "open" },
+        "prompt": { "type": "string", "minLength": 1 },
+        "chunk": { "type": "string", "minLength": 1 },
+        "chunk_ref": { "$ref": "#/definitions/chunk_ref" },
+        "rubric": { "$ref": "#/definitions/rubric" }
+      }
+    },
+    "rubric": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["must_mention", "scale"],
+      "properties": {
+        "must_mention": { "type": "array", "items": { "type": "string", "minLength": 1 } },
+        "bonus": { "type": "array", "items": { "type": "string", "minLength": 1 } },
+        "auto_fail": { "type": "array", "items": { "type": "string", "minLength": 1 } },
+        "scale": { "type": "string", "minLength": 1 }
+      }
+    }
+  }
+}

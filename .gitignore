@@ -1,0 +1,13 @@
+# Node
+node_modules/
+
+# OS / editor cruft
+.DS_Store
+.idea/
+
+# diffend runtime artifacts — ignore everything under .diffend/ EXCEPT the committable config
+.diffend/*
+!.diffend/config.json
+
+# Development / planning docs — local-only, never committed (PRD + implementation step docs)
+prd/

@@ -1,0 +1,30 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://github.com/kiryl/diffend/core/schemas/results.schema.json",
+  "title": "diffend results.json",
+  "description": "Answers produced by the HTML collector or the terminal loop. Consumed by the in-session grader.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["quiz_id", "answers"],
+  "properties": {
+    "quiz_id": { "type": "string", "minLength": 1 },
+    "started": { "type": "string", "format": "date-time" },
+    "submitted": { "type": "string", "format": "date-time" },
+    "answers": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "value"],
+        "properties": {
+          "id": { "type": "string", "pattern": "^q[0-9]+$" },
+          "value": {
+            "type": ["number", "string", "boolean"],
+            "description": "mcq: 0-based option index (number). tf: boolean or 'true'/'false' string. open: free-text string."
+          }
+        }
+      }
+    }
+  }
+}
