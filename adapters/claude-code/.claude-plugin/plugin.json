@@ -1,0 +1,10 @@
+{
+  "name": "diffend",
+  "version": "0.1.0",
+  "description": "Defend your diff — quiz yourself on AI-generated git changes before you own them.",
+  "author": { "name": "Kiryl" },
+  "homepage": "https://github.com/<user>/diffend",
+  "repository": "https://github.com/<user>/diffend",
+  "license": "MIT",
+  "keywords": ["claude-code-plugin", "claude-code-skills", "comprehension-debt", "vibe-coding", "ai-code-review", "git", "quiz"]
+}
