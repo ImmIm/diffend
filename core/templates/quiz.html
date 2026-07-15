@@ -1,0 +1,364 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>diffend — Defend your diff</title>
+<!--
+  core/templates/quiz.html — diffend static delivery surface (Step 05).
+  =====================================================================
+  Single, self-contained HTML document: inline CSS + JS, ZERO external
+  requests (no CDN, no web fonts, no remote images). Rendering is fully
+  deterministic from a JSON payload injected into the #quiz-data script tag.
+  Claude NEVER writes markup — it writes only the payload.
+
+  PUBLIC-PAYLOAD CONTRACT (what the injector — core/prompts/workflow.md via
+  the quiz skill — must produce; a SUBSET of quiz.json):
+    { "quiz_id": "quiz-<ts>",
+      "meta":  { "difficulty", "files", "lines", "created" },   // all optional
+      "serve": { "origin": "http://127.0.0.1:<port>" },          // optional
+      "questions": [
+        { "id", "type": "mcq|tf|open", "prompt",
+          "chunk_ref": { "file", "lines": [start,end] },         // optional (caption only)
+          "chunk": "<verbatim code>",                            // optional
+          "lang": "ts",                                          // optional hint (ignored v1.0)
+          "options": ["A","B",...] }                             // mcq only
+      ] }
+
+  SECRECY (F3): rubrics, mcq `answer` indices, tf `answer` booleans, and
+  `explanation` fields are STRIPPED upstream and MUST NOT appear here. The
+  template never reads or surfaces those keys.
+
+  INJECTION: the injector replaces the text inside the #quiz-data script tag
+  with the serialized public payload, escaping EVERY "<" as "&lt;" (JSON-legal;
+  JSON.parse restores it) so a literal script-closing sequence inside a code
+  chunk cannot break out of the data tag. The template does nothing special
+  beyond JSON.parse(el.textContent).
+
+  OUTPUT: Submit emits results.json (core/schemas/results.schema.json):
+    { "quiz_id", "started", "submitted",
+      "answers": [ {"id","value"} ] }   // mcq=int index, tf=boolean, open=string;
+                                          // unanswered => null (mcq/tf) or "" (open)
+  Two return paths: POST /submit (or serve.origin + /submit) to the localhost
+  collector, and an always-present paste-back JSON blob with a Copy button.
+  file:// is auto-detected and skips the POST entirely.
+-->
+<style>
+  /* --- inline, theme-aware, no @import, no external fonts --- */
+  :root{
+    --bg:#f7f7f8; --fg:#1b1b1f; --muted:#6b6b76; --card:#fff; --border:#e2e2e8;
+    --accent:#3b5bdb; --code-bg:#f0f0f3;
+    --tok-kw:#8250df; --tok-str:#0a7d3c; --tok-num:#b1560f; --tok-com:#6b6b76;
+    --ok:#0a7d3c; --warn:#b1560f;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{ --bg:#16161a; --fg:#e6e6ea; --muted:#9a9aa6; --card:#1e1e24; --border:#2c2c34;
+      --accent:#748ffc; --code-bg:#101014;
+      --tok-kw:#c197fb; --tok-str:#4ec07a; --tok-num:#e0a060; --tok-com:#7a7a86; }
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--fg);
+    font:15px/1.55 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+  .wrap{max-width:860px;margin:0 auto;padding:24px 18px 96px}
+  header{display:flex;flex-wrap:wrap;align-items:baseline;gap:8px 16px;margin-bottom:8px}
+  h1{font-size:20px;margin:0}
+  .meta{color:var(--muted);font-size:13px}
+  .statusbar{position:sticky;top:0;z-index:5;background:var(--bg);
+    display:flex;align-items:center;gap:14px;padding:10px 0;border-bottom:1px solid var(--border)}
+  .progress{flex:1;height:6px;background:var(--border);border-radius:4px;overflow:hidden}
+  .progress > i{display:block;height:100%;width:0;background:var(--accent);transition:width .2s}
+  .timer{font-variant-numeric:tabular-nums;color:var(--muted);font-size:13px}
+  .card{background:var(--card);border:1px solid var(--border);border-radius:10px;
+    padding:16px 18px;margin:16px 0}
+  .qhead{display:flex;align-items:center;gap:10px;margin-bottom:6px}
+  .qnum{font-weight:600}
+  .badge{font-size:11px;text-transform:uppercase;letter-spacing:.04em;color:var(--muted);
+    border:1px solid var(--border);border-radius:20px;padding:1px 8px}
+  .chunkcap{color:var(--muted);font:12px/1.4 ui-monospace,SFMono-Regular,Consolas,monospace;margin:8px 0 2px}
+  pre{margin:0 0 10px;background:var(--code-bg);border:1px solid var(--border);border-radius:8px;
+    padding:12px 14px;overflow:auto}
+  code{font:13px/1.5 ui-monospace,SFMono-Regular,Consolas,monospace;white-space:pre}
+  .tok-kw{color:var(--tok-kw)} .tok-str{color:var(--tok-str)}
+  .tok-num{color:var(--tok-num)} .tok-com{color:var(--tok-com);font-style:italic}
+  .prompt{margin:8px 0 12px}
+  .opt{display:flex;gap:10px;align-items:flex-start;padding:8px 10px;border:1px solid var(--border);
+    border-radius:8px;margin:6px 0;cursor:pointer}
+  .opt input{margin-top:3px}
+  textarea{width:100%;min-height:120px;resize:vertical;padding:10px;border:1px solid var(--border);
+    border-radius:8px;background:var(--card);color:var(--fg);font:14px/1.5 ui-monospace,Consolas,monospace}
+  footer{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--border);
+    padding:12px 18px}
+  footer .wrap2{max-width:860px;margin:0 auto;display:flex;align-items:center;gap:14px}
+  button{font:inherit;padding:9px 18px;border-radius:8px;border:1px solid var(--accent);
+    background:var(--accent);color:#fff;cursor:pointer}
+  button.ghost{background:transparent;color:var(--accent)}
+  button[disabled]{opacity:.55;cursor:default}
+  .panel{background:var(--card);border:1px solid var(--border);border-radius:10px;padding:18px;margin:16px 0}
+  .panel h2{margin:0 0 8px;font-size:17px}
+  .hint{color:var(--muted);font-size:13px}
+  .blob{width:100%;min-height:150px;font:12px/1.5 ui-monospace,Consolas,monospace}
+  .hidden{display:none !important}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>diffend — Defend your diff</h1>
+    <span class="meta" id="meta"></span>
+  </header>
+
+  <div class="statusbar">
+    <span class="hint" id="progress-text">0 / 0 answered</span>
+    <span class="progress"><i id="progress-bar"></i></span>
+    <span class="timer" id="timer">00:00</span>
+  </div>
+
+  <div id="empty" class="panel hidden">
+    <h2>diffend quiz template</h2>
+    <p class="hint">This is the static template. Inject a quiz payload to render questions.</p>
+  </div>
+
+  <div id="questions"></div>
+
+  <!-- SUBMITTED / PASTE-BACK states render here; hidden until submit -->
+  <div id="done" class="panel hidden"></div>
+</div>
+
+<footer id="footer">
+  <div class="wrap2">
+    <button id="submit-btn" type="button">Submit answers</button>
+    <span class="hint" id="submit-hint"></span>
+  </div>
+</footer>
+
+<!-- Claude injects ONLY the public payload here (rubrics/answers/explanations stripped).
+     Injector MUST escape every "<" as &lt; so a code chunk cannot break out of this tag. -->
+<script id="quiz-data" type="application/json">
+{"quiz_id":"","meta":{},"questions":[]}
+</script>
+
+<script>
+(function(){
+  "use strict";
+  var $ = function(id){ return document.getElementById(id); };
+
+  // ---- 1. parse injected payload ----
+  var payload;
+  try { payload = JSON.parse($('quiz-data').textContent); }
+  catch(e){ payload = { questions: [] }; }
+  var questions = Array.isArray(payload.questions) ? payload.questions : [];
+
+  var startedIso = new Date().toISOString();
+  var startMs = Date.now();
+  var isFile = location.protocol === 'file:';
+  var base = (payload.serve && payload.serve.origin)
+      ? String(payload.serve.origin).replace(/\/+$/,'') : '';
+  var submitUrl = base + '/submit';               // relative "/submit" when base === ''
+  var submitted = false;
+
+  // ---- 2. empty / template state ----
+  if (!questions.length){
+    $('empty').classList.remove('hidden');
+    $('footer').classList.add('hidden');
+    return;
+  }
+
+  // ---- 3. helpers: escape + lightweight highlighter (deterministic, no CDN) ----
+  function esc(s){ return String(s).replace(/[&<>]/g, function(c){
+    return c === '&' ? '&amp;' : c === '<' ? '&lt;' : '&gt;'; }); }
+
+  // single-pass tokenizer over ESCAPED text -> only inserts our own <span> tags (XSS-safe)
+  var TOK = /(\/\/[^\n]*|#[^\n]*|\/\*[\s\S]*?\*\/)|("(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'|`(?:\\.|[^`\\])*`)|\b(0[xX][0-9a-fA-F]+|\d[\d._]*)\b|\b(const|let|var|function|fn|def|lambda|return|yield|if|elif|else|for|while|do|switch|case|break|continue|class|struct|interface|enum|type|new|extends|implements|import|from|export|default|async|await|typeof|instanceof|in|of|this|self|super|throw|try|catch|finally|with|as|public|private|protected|static|void|null|nil|undefined|true|false|None|True|False)\b/g;
+  function highlight(code){
+    return esc(code).replace(TOK, function(m, com, str, num, kw){
+      if (com) return '<span class="tok-com">'+com+'</span>';
+      if (str) return '<span class="tok-str">'+str+'</span>';
+      if (num) return '<span class="tok-num">'+num+'</span>';
+      if (kw)  return '<span class="tok-kw">'+kw+'</span>';
+      return m;
+    });
+  }
+
+  // ---- 4. render all questions on one page ----
+  var TYPE_LABEL = { mcq:'Multiple choice', tf:'True / false', open:'Open answer' };
+  var m = payload.meta || {};
+  $('meta').textContent = [
+      m.difficulty ? m.difficulty : null,
+      (m.files != null) ? m.files + ' files' : null,
+      (m.lines != null) ? m.lines + ' lines' : null
+    ].filter(Boolean).join('  ·  ');
+
+  var host = $('questions');
+  questions.forEach(function(q, i){
+    var card = document.createElement('div'); card.className = 'card';
+
+    var head = document.createElement('div'); head.className = 'qhead';
+    var num = document.createElement('span'); num.className = 'qnum';
+    num.textContent = 'Q' + (i+1);
+    var badge = document.createElement('span'); badge.className = 'badge';
+    badge.textContent = TYPE_LABEL[q.type] || q.type;
+    head.appendChild(num); head.appendChild(badge);
+    card.appendChild(head);
+
+    if (q.chunk){
+      if (q.chunk_ref && q.chunk_ref.file){
+        var cap = document.createElement('div'); cap.className = 'chunkcap';
+        var ln = q.chunk_ref.lines;
+        cap.textContent = q.chunk_ref.file + (ln ? (':' + ln[0] + '–' + ln[1]) : '');
+        card.appendChild(cap);
+      }
+      var pre = document.createElement('pre');
+      var codeEl = document.createElement('code');
+      codeEl.innerHTML = highlight(q.chunk);   // safe: esc() ran first; only our spans added
+      pre.appendChild(codeEl); card.appendChild(pre);
+    }
+
+    var pr = document.createElement('div'); pr.className = 'prompt';
+    pr.textContent = q.prompt || '';           // textContent — never innerHTML for payload text
+    card.appendChild(pr);
+
+    if (q.type === 'mcq'){
+      (q.options || []).forEach(function(opt, oi){
+        card.appendChild(radioRow(q.id, String(oi), opt));
+      });
+    } else if (q.type === 'tf'){
+      card.appendChild(radioRow(q.id, 'true', 'True'));
+      card.appendChild(radioRow(q.id, 'false', 'False'));
+    } else { // open
+      var ta = document.createElement('textarea');
+      ta.setAttribute('data-qid', q.id);
+      ta.placeholder = 'Explain in your own words…';
+      ta.addEventListener('input', updateProgress);
+      card.appendChild(ta);
+    }
+    host.appendChild(card);
+  });
+
+  function radioRow(name, value, labelText){
+    var lab = document.createElement('label'); lab.className = 'opt';
+    var input = document.createElement('input');
+    input.type = 'radio'; input.name = name; input.value = value;
+    input.addEventListener('change', updateProgress);
+    var span = document.createElement('span'); span.textContent = labelText; // textContent
+    lab.appendChild(input); lab.appendChild(span);
+    return lab;
+  }
+
+  // ---- 5. progress + timer ----
+  function answeredCount(){
+    var n = 0;
+    questions.forEach(function(q){
+      if (q.type === 'open'){
+        var ta = document.querySelector('textarea[data-qid="'+q.id+'"]');
+        if (ta && ta.value.trim()) n++;
+      } else if (document.querySelector('input[name="'+q.id+'"]:checked')) n++;
+    });
+    return n;
+  }
+  function updateProgress(){
+    var n = answeredCount(), total = questions.length;
+    $('progress-text').textContent = n + ' / ' + total + ' answered';
+    $('progress-bar').style.width = (total ? (n/total*100) : 0) + '%';
+  }
+  updateProgress();
+  var timer = setInterval(function(){
+    if (submitted) return;
+    var s = Math.floor((Date.now() - startMs)/1000);
+    var mm = String(Math.floor(s/60)).padStart(2,'0');
+    var ss = String(s%60).padStart(2,'0');
+    $('timer').textContent = mm + ':' + ss;
+  }, 1000);
+
+  // ---- 6. collect + submit ----
+  function collect(){
+    return questions.map(function(q){
+      var v;
+      if (q.type === 'open'){
+        var ta = document.querySelector('textarea[data-qid="'+q.id+'"]');
+        v = ta ? ta.value : '';                        // string ('' if unanswered)
+      } else {
+        var sel = document.querySelector('input[name="'+q.id+'"]:checked');
+        if (!sel) v = null;                            // null if unanswered
+        else if (q.type === 'tf') v = (sel.value === 'true');   // boolean
+        else v = parseInt(sel.value, 10);              // mcq -> integer option index
+      }
+      return { id: q.id, value: v };
+    });
+  }
+  function buildResults(){
+    return {
+      quiz_id: payload.quiz_id || '',
+      started: startedIso,
+      submitted: new Date().toISOString(),
+      answers: collect()
+    };
+  }
+
+  $('submit-btn').addEventListener('click', function(){
+    if (submitted) return;
+    submitted = true;
+    clearInterval(timer);
+    var results = buildResults();
+    var blob = JSON.stringify(results, null, 2);
+    $('submit-btn').disabled = true;
+    $('submit-btn').textContent = 'Submitting…';
+    $('submit-hint').textContent = '';
+
+    if (isFile || typeof fetch !== 'function'){ showPasteBack(blob, false); return; }
+
+    fetch(submitUrl, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(results)
+      })
+      .then(function(r){ if (!r.ok) throw new Error('status ' + r.status); })
+      .then(function(){ showSubmitted(blob); })
+      .catch(function(){ showPasteBack(blob, true); });
+  });
+
+  // ---- 7. clean end states (NO alert / confirm / prompt anywhere) ----
+  function endLayout(){
+    $('questions').classList.add('hidden');
+    $('footer').classList.add('hidden');
+    $('done').classList.remove('hidden');
+  }
+  function showSubmitted(blob){
+    endLayout();
+    $('done').innerHTML =
+      '<h2>Answers received ✓</h2>' +
+      '<p class="hint">Return to your terminal — diffend is grading your answers, then it will ' +
+      'print your score. You can close this tab.</p>';
+    appendBackupBlob(blob, 'If your terminal did not pick this up, copy the JSON below and paste it in.');
+  }
+  function showPasteBack(blob, wasServed){
+    endLayout();
+    $('done').innerHTML =
+      '<h2>Copy your answers</h2>' +
+      '<p class="hint">' +
+      (wasServed ? 'Could not reach the local collector — use paste-back instead. '
+                 : 'No local collector detected. ') +
+      'Copy the JSON below and paste it into your terminal, then press Enter.</p>';
+    appendBackupBlob(blob, '');
+  }
+  function appendBackupBlob(blob, note){
+    if (note){ var p = document.createElement('p'); p.className='hint'; p.textContent = note;
+      $('done').appendChild(p); }
+    var ta = document.createElement('textarea'); ta.className = 'blob'; ta.id = 'blob';
+    ta.readOnly = true; ta.value = blob;
+    var row = document.createElement('div'); row.style.marginTop = '10px';
+    var btn = document.createElement('button'); btn.className = 'ghost'; btn.textContent = 'Copy';
+    btn.addEventListener('click', function(){ copyText(blob, btn); });
+    $('done').appendChild(ta); row.appendChild(btn); $('done').appendChild(row);
+  }
+  function copyText(text, btn){
+    function ok(){ btn.textContent = 'Copied ✓';
+      setTimeout(function(){ btn.textContent = 'Copy'; }, 1500); }
+    if (navigator.clipboard && navigator.clipboard.writeText){
+      navigator.clipboard.writeText(text).then(ok, fallback);
+    } else fallback();
+    function fallback(){ var ta = $('blob'); if(ta){ ta.focus(); ta.select(); } ok(); }
+  }
+})();
+</script>
+</body>
+</html>
