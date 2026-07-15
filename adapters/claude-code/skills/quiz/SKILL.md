@@ -37,5 +37,11 @@ Read `${CLAUDE_PLUGIN_ROOT}/prompts/workflow.md` and follow it exactly, passing 
 config. That file owns all quiz logic (diff collection → generator subagent → terminal delivery
 → grading → report). Do not reimplement it here.
 
-Day-1 MVP note: only `display: terminal` is implemented. If `display` resolves to `html` or `auto`,
-tell the user HTML mode is not available yet and continue in terminal mode.
+## 5. HTML / auto display
+HTML mode is available. When `display` resolves to `html` (or `auto` finds a browser via
+`diffend-serve --probe`), the workflow (Step 4) writes `.diffend/quiz-<ts>.html` and runs the
+`diffend-serve` collector, which **blocks until you submit in the browser or it times out**.
+Run that collector command with a Bash tool timeout of **600000 ms** (the maximum); the workflow
+passes the collector `--timeout 590` so it self-terminates cleanly *before* the tool cap. Without
+the long tool timeout the collector is killed early and the quiz looks like it hung. `auto` falls
+back to terminal when no local browser is detected.

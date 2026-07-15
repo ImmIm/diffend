@@ -78,8 +78,10 @@ HTML:
   injected into `<script id="quiz-data" type="application/json">…</script>` (see
   `05-html-template.md`). Never hand-write markup.
 - Run (bin is on PATH): `diffend-serve --quiz .diffend/quiz-<ts>.html
-  --out .diffend/results/<ts>.json --timeout 900`. The call blocks until the page
-  POSTs or times out. On timeout, print "quiz abandoned" and STOP (no hang).
+  --out .diffend/results/<ts>.json --timeout 590`. The call BLOCKS until the page
+  POSTs or times out; the host must allow this command to block that long (keep the
+  collector `--timeout` below the host's command-execution cap). On timeout, print
+  "quiz abandoned" and STOP (no hang).
 - Read `.diffend/results/<ts>.json`.
 
 ## Step 5 — Grade
