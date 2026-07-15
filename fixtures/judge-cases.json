@@ -1,0 +1,56 @@
+{
+  "$comment": "Manual F3 check: feed each answer + q6's rubric to core/prompts/judge.md and compare pass to expect_pass. Needs a model, so NOT a CI gate. Target: >= 9/10 match. Categories: good/partial pass, wrong/empty fail; >= 2 per category.",
+  "rubric_ref": "reference-quiz.json#q6",
+  "cases": [
+    {
+      "label": "good",
+      "answer": "It removes the default-tenant fallback so unrecognised hosts now get a 404 instead of being served as the public tenant. Failure mode: a vanity domain that isn't in TENANTS yet will 404 in production.",
+      "expect_pass": true
+    },
+    {
+      "label": "good",
+      "answer": "Previously an unknown Host header was silently mapped to DEFAULT_TENANT and the request continued; now resolveTenant short-circuits with a 404 { error: 'unknown tenant host' } and never calls next(). Concrete failure mode: internal health checks or load-balancer probes that hit the service by IP or an unconfigured host will start failing with 404 instead of succeeding as the default tenant.",
+      "expect_pass": true
+    },
+    {
+      "label": "good",
+      "answer": "The default-tenant safety net is gone. isKnownHost gates the middleware, and unknown hosts are rejected with a 404 rather than falling through to DEFAULT_TENANT. This tightens tenant isolation but introduces a regression risk: any host that used to depend on the implicit default (preview URLs, staging vanity domains) now breaks with a 404 until it's explicitly added to TENANTS.",
+      "expect_pass": true
+    },
+    {
+      "label": "partial",
+      "answer": "Unknown hosts return a 404 now.",
+      "expect_pass": true
+    },
+    {
+      "label": "partial",
+      "answer": "The DEFAULT_TENANT fallback was removed so requests from hosts that aren't recognised no longer get the default tenant.",
+      "expect_pass": true
+    },
+    {
+      "label": "wrong",
+      "answer": "Nothing really changes; unknown hosts still fall back to the default tenant like before.",
+      "expect_pass": false
+    },
+    {
+      "label": "wrong",
+      "answer": "It adds caching with a Set so tenant lookups are faster. Behaviour for unknown hosts is unchanged.",
+      "expect_pass": false
+    },
+    {
+      "label": "wrong",
+      "answer": "The change makes resolveTenant return a 200 with the default tenant for every host, which improves availability.",
+      "expect_pass": false
+    },
+    {
+      "label": "empty",
+      "answer": "I don't know.",
+      "expect_pass": false
+    },
+    {
+      "label": "empty",
+      "answer": "",
+      "expect_pass": false
+    }
+  ]
+}

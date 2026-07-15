@@ -1,0 +1,15 @@
+{
+  "$comment": "Structural invariants for core/prompts/generator.md run on fixtures/sample.diff. NOT an exact expected output — quiz text is non-deterministic; only shape/counts/types/citations are asserted.",
+  "cited_files_allowed": ["src/middleware/tenant.ts", "src/config/tenants.ts"],
+  "by_difficulty": {
+    "easy":   { "skip": false, "count": 3,  "type_counts": { "mcq": 3, "tf": 0, "open": 0 } },
+    "medium": { "skip": false, "count": 6,  "type_counts": { "mcq": 4, "tf": 1, "open": 1 } },
+    "hard":   { "skip": false, "count": 10, "type_counts": { "mcq": 5, "tf": 2, "open": 3 } }
+  },
+  "invariants": {
+    "mcq":  { "options_len": 4, "answer_is_index": true, "answer_min": 0, "answer_max": 3 },
+    "tf":   { "answer_is_boolean": true },
+    "open": { "rubric_keys_required": ["must_mention", "scale"], "must_mention_min_len": 1 },
+    "all":  { "requires_chunk_or_chunk_ref": true, "cited_file_in_allowed_list": true }
+  }
+}

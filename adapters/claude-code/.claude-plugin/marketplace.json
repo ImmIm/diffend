@@ -1,0 +1,31 @@
+{
+  "name": "ImmIm-diffend",
+  "owner": {
+    "name": "Kiryl",
+    "email": "kirillsavich90@gmail.com"
+  },
+  "metadata": {
+    "description": "diffend marketplace — defend your diff.",
+    "version": "0.1.0"
+  },
+  "plugins": [
+    {
+      "name": "diffend",
+      "source": ".",
+      "description": "Defend your diff — quiz plugin for Claude Code. Verifies you understand AI-generated changes before you own them.",
+      "version": "0.1.0",
+      "author": {
+        "name": "Kiryl"
+      },
+      "homepage": "https://github.com/ImmIm/diffend",
+      "license": "MIT",
+      "keywords": [
+        "claude-code-plugin",
+        "comprehension-debt",
+        "ai-code-review",
+        "vibe-coding",
+        "quiz"
+      ]
+    }
+  ]
+}

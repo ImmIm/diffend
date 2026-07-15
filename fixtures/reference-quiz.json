@@ -1,0 +1,79 @@
+{
+  "meta": { "created": "2026-07-08T12:00:00Z", "base": "main", "head_sha": "9c7e0d1", "difficulty": "medium", "files": 2, "lines": 28 },
+  "questions": [
+    {
+      "id": "q1", "type": "mcq",
+      "prompt": "After this change, what does resolveTenant do when the request Host header is not a known tenant host?",
+      "chunk_ref": { "file": "src/middleware/tenant.ts", "lines": [10, 16] },
+      "options": [
+        "Assigns req.tenantId = DEFAULT_TENANT and calls next()",
+        "Responds 404 with { error: \"unknown tenant host\" } and does not call next()",
+        "Throws, so Express forwards a 500 to the error handler",
+        "Calls next() with req.tenantId left undefined"
+      ],
+      "answer": 1,
+      "explanation": "The new guard returns res.status(404).json(...) before next(); the DEFAULT_TENANT fallback was removed."
+    },
+    {
+      "id": "q2", "type": "mcq",
+      "prompt": "What is the return type of tenantByHost after this diff, for a host that is not in TENANTS?",
+      "chunk_ref": { "file": "src/config/tenants.ts", "lines": [12, 18] },
+      "options": [
+        "Returns undefined",
+        "Returns DEFAULT_TENANT",
+        "Throws an Error (\"no tenant for host: ...\")",
+        "Returns null"
+      ],
+      "answer": 2,
+      "explanation": "tenantByHost now returns Tenant (non-optional) and throws when find() yields undefined."
+    },
+    {
+      "id": "q3", "type": "mcq",
+      "prompt": "How does isKnownHost determine membership?",
+      "chunk_ref": { "file": "src/config/tenants.ts", "lines": [8, 11] },
+      "options": [
+        "Array.prototype.includes over TENANTS",
+        "A Set (HOSTS) built from the tenant hosts, using HOSTS.has(host)",
+        "A regex match against a host pattern",
+        "A database lookup"
+      ],
+      "answer": 1,
+      "explanation": "HOSTS is a Set of t.host; isKnownHost returns HOSTS.has(host)."
+    },
+    {
+      "id": "q4", "type": "mcq",
+      "prompt": "In resolveTenant, why is tenantByHost(host) now safe to call without a null check on its result?",
+      "chunk_ref": { "file": "src/middleware/tenant.ts", "lines": [10, 15] },
+      "options": [
+        "Because it is only reached after isKnownHost(host) returned true",
+        "Because tenantByHost can no longer return undefined for any input",
+        "Because DEFAULT_TENANT covers the missing case",
+        "Because Express retries the middleware on error"
+      ],
+      "answer": 0,
+      "explanation": "The isKnownHost guard short-circuits unknown hosts, so by the time tenantByHost runs the host is guaranteed present."
+    },
+    {
+      "id": "q5", "type": "tf",
+      "prompt": "True or false: after this change, an unrecognised Host header still results in the request being served as the DEFAULT_TENANT.",
+      "chunk_ref": { "file": "src/middleware/tenant.ts", "lines": [9, 14] },
+      "answer": false,
+      "explanation": "DEFAULT_TENANT and its fallback branch were deleted; unknown hosts now get a 404."
+    },
+    {
+      "id": "q6", "type": "open",
+      "prompt": "Explain what this change does to unknown-host handling and name one concrete failure mode it introduces.",
+      "chunk_ref": { "file": "src/middleware/tenant.ts", "lines": [8, 16] },
+      "chunk": "export function resolveTenant(req, res, next) {\n  const host = req.headers.host ?? \"\";\n  if (!isKnownHost(host)) {\n    return res.status(404).json({ error: \"unknown tenant host\" });\n  }\n  req.tenantId = tenantByHost(host).id;\n  return next();\n}",
+      "rubric": {
+        "must_mention": [
+          "default-tenant fallback removed",
+          "unknown hosts now return 404 (or are rejected)"
+        ],
+        "bonus": ["impact on preview/vanity domains or health checks that used the default tenant"],
+        "auto_fail": ["claims behavior is unchanged"],
+        "scale": "0-5, pass >= 3"
+      }
+    }
+  ]
+}

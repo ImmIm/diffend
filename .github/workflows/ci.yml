@@ -1,0 +1,42 @@
+name: ci
+on:
+  push: { branches: [main] }
+  pull_request: {}
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - name: Install dev tooling
+        run: npm ci
+      - name: Install Claude Code CLI
+        run: npm install -g @anthropic-ai/claude-code
+      - name: Validate plugin manifest
+        run: claude plugin validate adapters/claude-code
+      # `claude plugin validate` is a static manifest lint (no API key required).
+      # If it is unavailable in CI, fall back to JSON-linting plugin.json + marketplace.json.
+      - name: Schema-validate fixtures against core/schemas
+        run: node scripts/validate-fixtures.mjs
+
+  drift:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - name: Build drift check (core vs materialized adapters)
+        run: node scripts/build.mjs --all --check   # exits non-zero if adapters drift from core
+
+  hooks:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix: { node: [18, 20, 22] }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: ${{ matrix.node }} }
+      - name: Hook wire-up tests (PostToolUse counter + Stop nudge, loop guard)
+        run: bash scripts/test-hooks.sh

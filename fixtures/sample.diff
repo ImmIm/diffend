@@ -1,0 +1,55 @@
+diff --git a/src/config/tenants.ts b/src/config/tenants.ts
+index 3e9c29d..41ff3c6 100644
+--- a/src/config/tenants.ts
++++ b/src/config/tenants.ts
+@@ -1,5 +1,3 @@
+-export const DEFAULT_TENANT = "public";
+-
+ export interface Tenant { id: string; host: string; }
+ 
+ const TENANTS: Tenant[] = [
+@@ -7,6 +5,14 @@ const TENANTS: Tenant[] = [
+   { id: "globex", host: "globex.example.com" },
+ ];
+ 
+-export function tenantByHost(host: string): Tenant | undefined {
+-  return TENANTS.find((t) => t.host === host);
++const HOSTS = new Set(TENANTS.map((t) => t.host));
++
++export function isKnownHost(host: string): boolean {
++  return HOSTS.has(host);
++}
++
++export function tenantByHost(host: string): Tenant {
++  const tenant = TENANTS.find((t) => t.host === host);
++  if (!tenant) throw new Error(`no tenant for host: ${host}`);
++  return tenant;
+ }
+diff --git a/src/middleware/tenant.ts b/src/middleware/tenant.ts
+index f1189c9..96c98ff 100644
+--- a/src/middleware/tenant.ts
++++ b/src/middleware/tenant.ts
+@@ -1,5 +1,5 @@
+ import type { Request, Response, NextFunction } from "express";
+-import { DEFAULT_TENANT, tenantByHost } from "../config/tenants";
++import { tenantByHost, isKnownHost } from "../config/tenants";
+ 
+ export interface TenantRequest extends Request {
+   tenantId?: string;
+@@ -7,12 +7,10 @@ export interface TenantRequest extends Request {
+ 
+ export function resolveTenant(req: TenantRequest, res: Response, next: NextFunction) {
+   const host = req.headers.host ?? "";
+-  const tenant = tenantByHost(host);
+-  // Fall back to the default tenant when the host is unrecognised.
+-  if (!tenant) {
+-    req.tenantId = DEFAULT_TENANT;
+-    return next();
++  if (!isKnownHost(host)) {
++    // Unknown hosts are now rejected instead of silently mapped to DEFAULT_TENANT.
++    return res.status(404).json({ error: "unknown tenant host" });
+   }
+-  req.tenantId = tenant.id;
++  req.tenantId = tenantByHost(host).id;
+   return next();
+ }

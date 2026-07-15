@@ -1,0 +1,13 @@
+{
+  "quiz_id": "9c7e0d1",
+  "started": "2026-07-08T12:01:00Z",
+  "submitted": "2026-07-08T12:06:30Z",
+  "answers": [
+    { "id": "q1", "value": 1 },
+    { "id": "q2", "value": 0 },
+    { "id": "q3", "value": 1 },
+    { "id": "q4", "value": 0 },
+    { "id": "q5", "value": false },
+    { "id": "q6", "value": "The change deletes the DEFAULT_TENANT fallback: unknown Host headers used to be mapped to the public/default tenant, and now resolveTenant returns a 404 before calling next(). One failure mode: any legitimate traffic on a host that was relying on the default mapping (e.g. a health check or a not-yet-configured vanity domain) will start getting 404s instead of being served." }
+  ]
+}

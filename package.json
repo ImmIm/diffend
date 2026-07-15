@@ -1,0 +1,16 @@
+{
+  "name": "diffend-dev",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Dev tooling for the diffend monorepo (schema validation, fixture checks). Runtime scripts in core/bin/ are zero-dependency.",
+  "type": "module",
+  "scripts": {
+    "validate:fixtures": "node scripts/validate-fixtures.mjs",
+    "build:check": "node scripts/build.mjs --all --check",
+    "test:hooks": "bash scripts/test-hooks.sh"
+  },
+  "devDependencies": {
+    "ajv": "^8.17.1",
+    "ajv-formats": "^3.0.1"
+  }
+}
