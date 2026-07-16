@@ -50,6 +50,11 @@ Collect (each with `-U3` and the exclude pathspec):
 - Summaries for meta/cap: `git diff --numstat <same range/pathspec>`.
   `head_sha = git rev-parse HEAD` (keep the FULL 40-char SHA — do not truncate).
   `files` = changed-file count; `lines` = sum of added+removed from numstat.
+- Timestamps — capture ONE UTC clock for the whole run so filenames and in-file
+  timestamps share a single timeline (never mix local + UTC):
+  `TS=$(date -u +%Y%m%d-%H%M%S)` → the `<ts>` filename token and `quiz_id`;
+  `NOW=$(date -u +%Y-%m-%dT%H:%M:%SZ)` → `meta.created` and (terminal) `started`.
+  PowerShell-only hosts: `[DateTime]::UtcNow.ToString("yyyyMMdd-HHmmss")` etc.
 
 Diff cap (~30K tokens ≈ ~120K chars; ~4 chars per token). If the diff exceeds it:
 include the FULL per-file diff for source files (non-vendored, non-generated) in
@@ -60,7 +65,13 @@ prevents pathological cost on lockfile/bundle diffs (PRD §10 control #1).
 ## Step 3 — Generate the quiz
 Invoke the generator (`core/prompts/generator.md`) with `{difficulty, diff, numstat,
 files, context}`. As a SUBAGENT on subagent hosts (diff stays out of main context);
-INLINE otherwise. Parse the returned `quiz.json`.
+INLINE otherwise. Parse the returned `quiz.json`, then **overwrite its `meta`** with the
+authoritative values THIS workflow computed (the generator cannot know these and will
+guess — do not trust its meta):
+`meta = { created: <NOW, UTC>, base: <the effective base_ref — e.g. "main" / "HEAD" /
+the branch you diffed>, head_sha: <full 40-char rev-parse HEAD>, difficulty, files,
+lines }`. Then persist the corrected quiz to `.diffend/quiz-<ts>.json` (session-side —
+keeps `answer`/`rubric`/`explanation`; NEVER served to the browser).
 - On INVALID JSON: re-invoke the generator ONCE with the parser error appended.
   If it still fails, log the raw output to `.diffend/last-generation.log` and abort
   with a clear message.
@@ -76,7 +87,9 @@ TERMINAL:
 - MCQ / T/F: ask each via the host's interactive multiple-choice prompt (≤4 options;
   T/F as True/False). Record the chosen 0-based index (MCQ) or boolean (T/F).
 - Open: print the `chunk` and `prompt`; the user types a free-text answer.
-- Assemble a `results.json` in memory (Step 5 shape).
+- Assemble `results.json` (Step 5 shape) with `quiz_id=<ts>` and `started`/`submitted`
+  stamped in UTC, then WRITE it to `.diffend/results/<ts>.json` (same as HTML mode) so
+  `/diffend:report` and history work in terminal mode too — do not keep it only in memory.
 
 HTML:
 - Build the PUBLIC payload: deep-copy `quiz.json`, then DELETE from EVERY question the
@@ -109,9 +122,12 @@ HTML:
 - MCQ correct iff `answer.value === question.answer` (index match).
 - T/F correct iff `answer.value === question.answer` (boolean match).
 5b. OPEN answers → the judge, in ONE batched call (`core/prompts/judge.md`), as a
-    SUBAGENT when supported else inline. Input `{items:[{id, chunk, prompt, rubric,
-    answer}]}`; output `{grades:[{id, score, pass, feedback, missed_points}]}`.
-    On invalid JSON, retry the judge ONCE.
+    SUBAGENT when supported else inline. FIRST pre-filter: any open answer that is empty,
+    whitespace-only, or a bare non-answer ("idk", "n/a", "dunno") scores 0 in-session
+    (pass=false) with a short supportive note — do NOT send it to the judge. If NO open
+    answers survive the filter, SKIP the judge call entirely (0 tokens). Otherwise send
+    only the survivors: input `{items:[{id, chunk, prompt, rubric, answer}]}`; output
+    `{grades:[{id, score, pass, feedback, missed_points}]}`. On invalid JSON, retry ONCE.
 
 ## Step 6 — Score and render the report
 Points per question: MCQ/TF = `1` if correct else `0`; open = `score/5`.

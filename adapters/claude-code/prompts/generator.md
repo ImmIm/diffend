@@ -18,6 +18,13 @@ fences, no commentary before or after. The FIRST character you output MUST be `{
 and the LAST MUST be `}`. If your prior output failed JSON validation you will be
 re-invoked ONCE with the parser error appended — correct it and re-emit valid JSON only.
 
+> **`meta` is workflow-owned — do not labor over it.** Emit a schema-valid `meta` (all
+> six fields) so your output validates, but the workflow OVERWRITES `meta` after parsing
+> with authoritative values it computes from git. You cannot read a clock or know the
+> diff's base ref, so do not guess hard: a safe placeholder is `created` any ISO8601,
+> `base` `"HEAD"`, `head_sha` `""`, `difficulty` the given level, `files`/`lines` your
+> best estimate from the numstat. Spend your effort on the QUESTIONS, not `meta`.
+
 ## Trivial-diff skip rule
 Count "meaningful" changed lines = added or removed lines that are NOT blank and
 NOT pure comments, across non-excluded files. If that count is under ~10, do NOT
