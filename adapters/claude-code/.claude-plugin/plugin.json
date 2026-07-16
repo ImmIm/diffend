@@ -1,6 +1,6 @@
 {
   "name": "diffend",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Defend your diff — quiz yourself on AI-generated git changes before you own them.",
   "author": { "name": "Kiryl" },
   "homepage": "https://github.com/ImmIm/diffend",

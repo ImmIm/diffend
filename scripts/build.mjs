@@ -45,9 +45,10 @@ function stampVersionString(plan, absPath) {           // for plugin.json: singl
   const src = readText(absPath);
   plan.set(absPath, src.replace(/("version"\s*:\s*")[^"]*(")/, `$1${VERSION}$2`));
 }
-function stampMarketplace(plan, absPath) {             // for marketplace.json: each plugins[].version
+function stampMarketplace(plan, absPath) {             // for marketplace.json: metadata.version + each plugins[].version
   if (!existsSync(absPath)) return;                    // authored in Step 08 — absent now, that's fine
   const m = JSON.parse(readFileSync(absPath, "utf8"));
+  if (m.metadata && "version" in m.metadata) m.metadata.version = VERSION;
   if (Array.isArray(m.plugins)) for (const p of m.plugins) p.version = VERSION;
   plan.set(absPath, JSON.stringify(m, null, 2) + "\n");
 }
@@ -76,9 +77,11 @@ function buildClaudeCode() {
   copyDir(plan, join(CORE, "bin"),       join(A, "bin"));
   copyDir(plan, join(CORE, "templates"), join(A, "templates"));
   copyDir(plan, join(CORE, "prompts"),   join(A, "prompts"));   // ${CLAUDE_PLUGIN_ROOT}/prompts/*.md
-  // 2) stamp the one version into every manifest (only .version changes)
+  // 2) stamp the one version into every manifest (only .version changes) —
+  //    including the repo-root marketplace copy, so a version.json bump propagates everywhere
   stampVersionString(plan, join(A, ".claude-plugin", "plugin.json"));
   stampMarketplace(  plan, join(A, ".claude-plugin", "marketplace.json"));
+  stampMarketplace(  plan, join(ROOT, ".claude-plugin", "marketplace.json"));
   return plan;
 }
 

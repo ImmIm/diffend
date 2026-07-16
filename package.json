@@ -1,7 +1,7 @@
 {
   "name": "diffend-dev",
   "private": true,
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Dev tooling for the diffend monorepo (schema validation, fixture checks). Runtime scripts in core/bin/ are zero-dependency.",
   "type": "module",
   "scripts": {
