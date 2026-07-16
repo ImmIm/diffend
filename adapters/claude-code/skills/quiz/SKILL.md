@@ -44,16 +44,25 @@ config. That file owns all quiz logic (diff collection → generator subagent �
 → grading → report). Do not reimplement it here.
 
 ## 5. HTML / auto display
-HTML mode is available. Invoke the collector and probe by their concrete script path — a bare
-`diffend-serve` is NOT an executable command on every platform — as
-`node "${CLAUDE_PLUGIN_ROOT}/bin/diffend-serve.mjs" <args>`. The shipped quiz template is at
+HTML mode is available. Invoke every plugin script by its concrete path — bare names like
+`diffend-serve` are NOT executable commands on every platform. The shipped quiz template is at
 `${CLAUDE_PLUGIN_ROOT}/templates/quiz.html`.
 - `display: auto` → probe first:
   `node "${CLAUDE_PLUGIN_ROOT}/bin/diffend-serve.mjs" --probe` (exit 0 = a local browser is
   available → use HTML; non-zero → fall back to terminal).
-- HTML → the workflow (Step 4) writes `.diffend/quiz-<ts>.html` (payload injected with `<`
-  escaped as `\u003c`, never `&lt;`) and runs the collector, which **blocks until you submit or
-  it times out**. Run that collector command with a Bash tool timeout of **600000 ms** (the
-  maximum); the workflow passes the collector `--timeout 590` so it self-terminates cleanly
-  *before* the tool cap. Without the long tool timeout the collector is killed early and the quiz
-  looks like it hung.
+- HTML → the workflow (Step 4) builds `.diffend/quiz-<ts>.html` with the shipped injector:
+  `node "${CLAUDE_PLUGIN_ROOT}/bin/diffend-inject.mjs" --quiz .diffend/quiz-<ts>.json
+  --template "${CLAUDE_PLUGIN_ROOT}/templates/quiz.html" --out .diffend/quiz-<ts>.html`.
+  It strips answers/rubrics/explanations and escapes every `<` as `\u003c` (never `&lt;`);
+  if it exits NON-ZERO, abort the HTML path and report its stderr — never hand-build the page.
+  Then run the collector (`node "${CLAUDE_PLUGIN_ROOT}/bin/diffend-serve.mjs"
+  --quiz .diffend/quiz-<ts>.html --out .diffend/results/<ts>.json --timeout 590`), which
+  **blocks until you submit or it times out**. Run that collector command with a Bash tool
+  timeout of **600000 ms** (the maximum); the workflow passes the collector `--timeout 590` so
+  it self-terminates cleanly *before* the tool cap. Without the long tool timeout the collector
+  is killed early and the quiz looks like it hung.
+
+## 6. Post-quiz state (workflow Step 7)
+Never write `.diffend/state.json` by hand — the state script is its single owner:
+- `node "${CLAUDE_PLUGIN_ROOT}/bin/diffend-state.mjs" mark-quizzed`
+- `node "${CLAUDE_PLUGIN_ROOT}/bin/diffend-state.mjs" prune --keep <history_keep>`

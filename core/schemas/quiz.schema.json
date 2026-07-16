@@ -71,6 +71,7 @@
         "id": { "type": "string", "pattern": "^q[0-9]+$" },
         "type": { "const": "mcq" },
         "prompt": { "type": "string", "minLength": 1 },
+        "chunk": { "type": "string", "minLength": 1 },
         "chunk_ref": { "$ref": "#/definitions/chunk_ref" },
         "options": {
           "type": "array",
@@ -90,6 +91,7 @@
         "id": { "type": "string", "pattern": "^q[0-9]+$" },
         "type": { "const": "tf" },
         "prompt": { "type": "string", "minLength": 1 },
+        "chunk": { "type": "string", "minLength": 1 },
         "chunk_ref": { "$ref": "#/definitions/chunk_ref" },
         "answer": { "type": "boolean" },
         "explanation": { "type": "string", "minLength": 1 }

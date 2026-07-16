@@ -5,6 +5,7 @@
       "id": "q1", "type": "mcq",
       "prompt": "After this change, what does resolveTenant do when the request Host header is not a known tenant host?",
       "chunk_ref": { "file": "src/middleware/tenant.ts", "lines": [10, 16] },
+      "chunk": "if (!isKnownHost(host)) {\n  return res.status(404).json({ error: \"unknown tenant host\" });\n}\nreq.tenantId = tenantByHost(host).id;\nreturn next();",
       "options": [
         "Assigns req.tenantId = DEFAULT_TENANT and calls next()",
         "Responds 404 with { error: \"unknown tenant host\" } and does not call next()",
@@ -18,6 +19,7 @@
       "id": "q2", "type": "mcq",
       "prompt": "What is the return type of tenantByHost after this diff, for a host that is not in TENANTS?",
       "chunk_ref": { "file": "src/config/tenants.ts", "lines": [12, 18] },
+      "chunk": "export function tenantByHost(host: string): Tenant {\n  const t = TENANTS.find((t) => t.host === host);\n  if (!t) throw new Error(`no tenant for host: ${host}`);\n  return t;\n}",
       "options": [
         "Returns undefined",
         "Returns DEFAULT_TENANT",
@@ -31,6 +33,7 @@
       "id": "q3", "type": "mcq",
       "prompt": "How does isKnownHost determine membership?",
       "chunk_ref": { "file": "src/config/tenants.ts", "lines": [8, 11] },
+      "chunk": "const HOSTS = new Set(TENANTS.map((t) => t.host));\nexport function isKnownHost(host: string): boolean {\n  return HOSTS.has(host);\n}",
       "options": [
         "Array.prototype.includes over TENANTS",
         "A Set (HOSTS) built from the tenant hosts, using HOSTS.has(host)",
@@ -44,6 +47,7 @@
       "id": "q4", "type": "mcq",
       "prompt": "In resolveTenant, why is tenantByHost(host) now safe to call without a null check on its result?",
       "chunk_ref": { "file": "src/middleware/tenant.ts", "lines": [10, 15] },
+      "chunk": "if (!isKnownHost(host)) {\n  return res.status(404).json({ error: \"unknown tenant host\" });\n}\nreq.tenantId = tenantByHost(host).id;",
       "options": [
         "Because it is only reached after isKnownHost(host) returned true",
         "Because tenantByHost can no longer return undefined for any input",
@@ -57,6 +61,7 @@
       "id": "q5", "type": "tf",
       "prompt": "True or false: after this change, an unrecognised Host header still results in the request being served as the DEFAULT_TENANT.",
       "chunk_ref": { "file": "src/middleware/tenant.ts", "lines": [9, 14] },
+      "chunk": "const host = req.headers.host ?? \"\";\nif (!isKnownHost(host)) {\n  return res.status(404).json({ error: \"unknown tenant host\" });\n}",
       "answer": false,
       "explanation": "DEFAULT_TENANT and its fallback branch were deleted; unknown hosts now get a 404."
     },

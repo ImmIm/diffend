@@ -12,8 +12,8 @@
   deterministic from a JSON payload injected into the #quiz-data script tag.
   Claude NEVER writes markup — it writes only the payload.
 
-  PUBLIC-PAYLOAD CONTRACT (what the injector — core/prompts/workflow.md via
-  the quiz skill — must produce; a SUBSET of quiz.json):
+  PUBLIC-PAYLOAD CONTRACT (what the injector — core/bin/diffend-inject.mjs,
+  invoked by the workflow — produces; a SUBSET of quiz.json):
     { "quiz_id": "quiz-<ts>",
       "meta":  { "difficulty", "files", "lines", "created" },   // all optional
       "serve": { "origin": "http://127.0.0.1:<port>" },          // optional
@@ -29,7 +29,7 @@
   `explanation` fields are STRIPPED upstream and MUST NOT appear here. The
   template never reads or surfaces those keys.
 
-  INJECTION: the injector replaces the text inside the #quiz-data script tag
+  INJECTION: the injector (core/bin/diffend-inject.mjs) replaces the text inside the #quiz-data script tag
   with the serialized public payload, escaping EVERY "<" as "\u003c" (a JSON-legal unicode escape that
   JSON.parse restores to "<"; the HTML entity "&lt;" would NOT work, JSON.parse does
   not decode entities) so a literal script-closing sequence inside a code
@@ -132,7 +132,7 @@
   </div>
 </footer>
 
-<!-- Claude injects ONLY the public payload here (rubrics/answers/explanations stripped).
+<!-- diffend-inject.mjs injects ONLY the public payload here (rubrics/answers/explanations stripped).
      Injector MUST escape every "<" as \u003c (a JSON unicode escape, NOT &lt;) so a chunk cannot break out. -->
 <script id="quiz-data" type="application/json">
 {"quiz_id":"","meta":{},"questions":[]}

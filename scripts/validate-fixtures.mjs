@@ -1,9 +1,12 @@
 #!/usr/bin/env node
 // Deterministic (no-model) fixture check: schema-validate reference instances,
-// then assert reference-quiz.json satisfies expected-quiz-shape.json.
-import { readFileSync } from "node:fs";
+// assert reference-quiz.json satisfies expected-quiz-shape.json, then self-test
+// diffend-inject.mjs (a rubric-bearing quiz must yield a leak-free HTML).
+import { readFileSync, unlinkSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
+import { spawnSync } from "node:child_process";
+import { tmpdir } from "node:os";
 import Ajv from "ajv";
 import addFormats from "ajv-formats";
 
@@ -20,7 +23,8 @@ const ok = (msg) => console.log("ok  :", msg);
 // 1) Schema-validate each reference instance against its schema.
 const pairs = [
   ["core/schemas/quiz.schema.json", "fixtures/reference-quiz.json"],
-  ["core/schemas/results.schema.json", "fixtures/reference-results.json"]
+  ["core/schemas/results.schema.json", "fixtures/reference-results.json"],
+  ["core/schemas/graded.schema.json", "fixtures/reference-graded.json"]
 ];
 for (const [schemaPath, dataPath] of pairs) {
   const validate = ajv.compile(read(schemaPath));
@@ -60,6 +64,42 @@ for (const q of qs) {
     if ((q.rubric?.must_mention?.length ?? 0) < inv.open.must_mention_min_len) fail(`${q.id}: must_mention too short`);
   }
 }
+
+// 3) diffend-inject self-test: the rubric/answer-bearing reference quiz must
+//    produce a leak-free HTML (exit 0, secrets stripped, every "<" escaped).
+const outHtml = join(tmpdir(), `diffend-inject-selftest-${process.pid}.html`);
+const inj = spawnSync(process.execPath, [
+  join(root, "core/bin/diffend-inject.mjs"),
+  "--quiz", join(root, "fixtures/reference-quiz.json"),
+  "--template", join(root, "core/templates/quiz.html"),
+  "--out", outHtml
+], { encoding: "utf8" });
+if (inj.status === 0) ok("diffend-inject exits 0 on reference quiz");
+else fail(`diffend-inject exited ${inj.status}: ${(inj.stderr || "").trim()}`);
+
+let html = "";
+try { html = readFileSync(outHtml, "utf8"); } catch {}
+const tag = html.match(/<script id="quiz-data"[^>]*>([\s\S]*?)<\/script>/);
+if (!tag) fail("inject output: quiz-data tag missing");
+else {
+  const payload = tag[1].trim();
+  // (?<!\\) skips escaped quotes inside string values — only real keys match.
+  if (/(?<!\\)"(rubric|answer|explanation)"\s*:/.test(payload)) fail("inject output: secret key leaked into payload");
+  else ok("inject output: no rubric/answer/explanation keys");
+  if (payload.includes("<")) fail("inject output: unescaped '<' in payload");
+  else ok("inject output: every '<' escaped");
+  let pub = null;
+  try { pub = JSON.parse(payload); } catch { fail("inject output: payload is not valid JSON"); }
+  if (pub) {
+    if ((pub.questions?.length ?? 0) === quiz.questions.length) ok("inject output: all questions present");
+    else fail(`inject output: ${pub.questions?.length ?? 0} questions != ${quiz.questions.length}`);
+    const src = quiz.questions.find((q) => q.type === "open");
+    const dst = pub.questions.find((q) => q.id === src.id);
+    if (dst && dst.chunk === src.chunk) ok("inject output: chunk survives verbatim");
+    else fail("inject output: open-question chunk altered or missing");
+  }
+}
+try { unlinkSync(outHtml); } catch {}
 
 console.log(failed ? `\n${failed} check(s) failed` : "\nAll fixture checks passed");
 process.exit(failed ? 1 : 0);

@@ -20,8 +20,8 @@
         "properties": {
           "id": { "type": "string", "pattern": "^q[0-9]+$" },
           "value": {
-            "type": ["number", "string", "boolean"],
-            "description": "mcq: 0-based option index (number). tf: boolean or 'true'/'false' string. open: free-text string."
+            "type": ["number", "string", "boolean", "null"],
+            "description": "mcq: 0-based option index (number). tf: boolean or 'true'/'false' string. open: free-text string. null: unanswered mcq/tf on a partial submit (grades as incorrect)."
           }
         }
       }

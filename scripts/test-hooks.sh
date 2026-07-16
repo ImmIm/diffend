@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# scripts/test-hooks.sh — unit-tests diffend-state.mjs `check` (Git Bash on Windows / any POSIX sh).
+# scripts/test-hooks.sh — unit-tests diffend-state.mjs `check` + `mark-quizzed` + `prune`
+# (Git Bash on Windows / any POSIX sh).
 # Builds a hermetic temp git repo, drives fixture stdin JSON through `check`, asserts exit + stdout.
 set -u
 HERE="$(cd "$(dirname "$0")" && pwd)"
@@ -59,6 +60,33 @@ assert "block (decision)" '{"stop_hook_active":false}' 0 '"decision":"block"'
 # 6. cooldown active (last_nudge_ts within 60s) -> no re-nudge, exit 0, no output
 cfg auto false 10; state "{\"last_quizzed_sha\":\"$BASE\",\"last_nudge_ts\":$NOW_MS}"
 assert "cooldown suppresses re-nudge" '{"stop_hook_active":false}' 0 ""
+
+# 7. mark-quizzed then check on the SAME change set -> suppressed (last_quizzed_tree match)
+cfg auto false 10; state "$BASE_STATE"
+node "$SCRIPT" mark-quizzed > /dev/null
+assert "mark-quizzed suppresses same-tree nudge" '{"stop_hook_active":false}' 0 ""
+
+# 8. ...but NEW churn after mark-quizzed nudges again (reset keys off fingerprint, not counters)
+for i in $(seq 1 20); do printf 'more %s\n' "$i" >> f.txt; done
+assert "new churn after mark-quizzed re-nudges" '{"stop_hook_active":false}' 0 '"systemMessage"'
+
+# 9. prune --keep 2 drops the oldest run's artifacts (results + quiz files, as a unit)
+mkdir -p .diffend/results
+for ts in 20260101-000001 20260102-000002 20260103-000003; do
+  printf '{}' > ".diffend/results/$ts.json"
+  printf '{}' > ".diffend/results/$ts.graded.json"
+  printf '{}' > ".diffend/quiz-$ts.json"
+  printf 'x'  > ".diffend/quiz-$ts.html"
+done
+node "$SCRIPT" prune --keep 2 > /dev/null
+left="$(ls .diffend/results | wc -l | tr -d ' ')"
+gone=1
+for f in ".diffend/results/20260101-000001.json" ".diffend/results/20260101-000001.graded.json" \
+         ".diffend/quiz-20260101-000001.json" ".diffend/quiz-20260101-000001.html"; do
+  [ -e "$f" ] && gone=0
+done
+if [ "$left" = 4 ] && [ "$gone" = 1 ]; then pass=$((pass+1)); echo "ok   - prune keeps newest N runs"
+else fail=$((fail+1)); echo "FAIL - prune keeps newest N runs (left=$left oldest_gone=$gone)"; fi
 
 echo "-----"; echo "pass=$pass fail=$fail"
 [ "$fail" = 0 ]

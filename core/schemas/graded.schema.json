@@ -1,0 +1,81 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://github.com/kiryl/diffend/core/schemas/graded.schema.json",
+  "title": "diffend graded results (.diffend/results/<ts>.graded.json)",
+  "description": "Graded quiz outcome persisted after Step 6 so /diffend:report never re-grades. Written alongside the raw results.json (results.schema.json stays untouched); includes per-question verdicts and judge feedback.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["quiz_id", "difficulty", "graded_at", "score", "questions"],
+  "properties": {
+    "quiz_id": { "type": "string", "minLength": 1 },
+    "difficulty": { "type": "string", "enum": ["easy", "medium", "hard"] },
+    "graded_at": { "type": "string", "format": "date-time" },
+    "score": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["points", "total", "ratio", "pass", "threshold"],
+      "properties": {
+        "points": { "type": "number", "minimum": 0 },
+        "total": { "type": "integer", "minimum": 1 },
+        "ratio": { "type": "number", "minimum": 0, "maximum": 1 },
+        "pass": { "type": "boolean" },
+        "threshold": { "type": "number", "minimum": 0, "maximum": 1 }
+      }
+    },
+    "questions": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "oneOf": [
+          { "$ref": "#/definitions/closed" },
+          { "$ref": "#/definitions/open" }
+        ]
+      }
+    }
+  },
+  "definitions": {
+    "closed": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "type", "correct", "value", "correct_answer"],
+      "properties": {
+        "id": { "type": "string", "pattern": "^q[0-9]+$" },
+        "type": { "type": "string", "enum": ["mcq", "tf"] },
+        "correct": { "type": "boolean" },
+        "value": {
+          "type": ["number", "string", "boolean", "null"],
+          "description": "the user's answer as submitted (null = unanswered on a partial submit)"
+        },
+        "correct_answer": {
+          "type": ["integer", "boolean"],
+          "description": "mcq: 0-based index of the correct option. tf: the correct boolean."
+        },
+        "explanation": { "type": "string", "minLength": 1 }
+      }
+    },
+    "open": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "type", "pass", "value"],
+      "properties": {
+        "id": { "type": "string", "pattern": "^q[0-9]+$" },
+        "type": { "const": "open" },
+        "pass": { "type": "boolean" },
+        "value": {
+          "type": ["string", "null"],
+          "description": "the free-text answer as submitted (empty/null = unanswered, auto-scored 0)"
+        },
+        "judge": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["score", "feedback"],
+          "properties": {
+            "score": { "type": "number", "minimum": 0, "maximum": 5 },
+            "feedback": { "type": "string", "minLength": 1 },
+            "missed_points": { "type": "array", "items": { "type": "string", "minLength": 1 } }
+          }
+        }
+      }
+    }
+  }
+}

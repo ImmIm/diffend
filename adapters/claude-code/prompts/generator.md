@@ -58,11 +58,15 @@ Across the 10 hard questions include AT LEAST:
 - one **Extension** "where would you extend this with minimal churn".
 
 ## Hard rules (every question, every difficulty)
-1. Cite `file:line-range` from THIS diff. MCQ/TF set `chunk_ref: {file, lines:[start,end]}`
-   (1-based lines in the post-change file). Open questions embed the verbatim code as `chunk`
-   (10–40 lines) and MAY also set `chunk_ref`.
-2. MCQ has EXACTLY one correct option and AT MOST 4 concise options. `answer` is the
-   0-based index of the correct option.
+1. EVERY question embeds the relevant code VERBATIM as `chunk` — copied exactly from the
+   diff you were given, never paraphrased or re-typed (~3–15 lines for MCQ/TF; 10–40 for
+   open) — AND sets `chunk_ref: {file, lines:[start,end]}` (1-based lines in the
+   post-change file). `chunk_ref` is a display CAPTION only: the host never re-reads
+   files from it, so `chunk` must stand alone.
+2. MCQ has EXACTLY one correct option and AT MOST 4 options. `answer` is the 0-based
+   index of the correct option. Keep options TERSE — aim under ~10 words / ~60
+   characters each; put nuance in the stem (`prompt`), never in the options. Long
+   options overflow terminal choice widgets.
 3. Distractors are PLAUSIBLE misreadings of THIS diff (a near-miss line, an inverted
    condition, the pre-change behavior), never generic filler and never obviously wrong.
 4. NEVER ask trivia — no syntax names, language keywords, or API signatures answerable
@@ -90,9 +94,11 @@ Across the 10 hard questions include AT LEAST:
   "questions": [
     { "id": "q1", "type": "mcq", "prompt": "...",
       "chunk_ref": {"file": "src/x.ts", "lines": [10, 24]},
+      "chunk": "<verbatim code from the diff>",
       "options": ["A ...", "B ...", "C ...", "D ..."], "answer": 2, "explanation": "..." },
     { "id": "q2", "type": "tf", "prompt": "...",
       "chunk_ref": {"file": "src/x.ts", "lines": [30, 33]},
+      "chunk": "<verbatim code from the diff>",
       "answer": false, "explanation": "..." },
     { "id": "q7", "type": "open", "prompt": "...",
       "chunk_ref": {"file": "src/middleware/tenant.ts", "lines": [41, 68]},
@@ -114,13 +120,14 @@ Across the 10 hard questions include AT LEAST:
     { "id": "q1", "type": "mcq",
       "prompt": "After this change, which file contains the session-timeout logic?",
       "chunk_ref": {"file": "src/auth/session.ts", "lines": [12, 20]},
+      "chunk": "const SESSION_TIMEOUT_MS = 30 * 60 * 1000;\nexport function isExpired(s: Session) {\n  return Date.now() - s.lastSeen > SESSION_TIMEOUT_MS;\n}",
       "options": ["src/auth/session.ts", "src/auth/login.ts",
                   "src/config/index.ts", "src/index.ts"],
       "answer": 0,
       "explanation": "The timeout constant and check moved into session.ts (lines 12-20)." },
     { "id": "q2", "type": "mcq", "prompt": "...", "chunk_ref": {"file":"...","lines":[1,4]},
-      "options": ["...","...","...","..."], "answer": 1, "explanation": "..." },
+      "chunk": "...", "options": ["...","...","...","..."], "answer": 1, "explanation": "..." },
     { "id": "q3", "type": "mcq", "prompt": "...", "chunk_ref": {"file":"...","lines":[5,9]},
-      "options": ["...","...","...","..."], "answer": 3, "explanation": "..." }
+      "chunk": "...", "options": ["...","...","...","..."], "answer": 3, "explanation": "..." }
   ] }
 ```

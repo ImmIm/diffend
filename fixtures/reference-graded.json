@@ -1,0 +1,25 @@
+{
+  "quiz_id": "9c7e0d1",
+  "difficulty": "medium",
+  "graded_at": "2026-07-08T12:07:00Z",
+  "score": { "points": 4.8, "total": 6, "ratio": 0.8, "pass": true, "threshold": 0.7 },
+  "questions": [
+    { "id": "q1", "type": "mcq", "correct": true, "value": 1, "correct_answer": 1 },
+    {
+      "id": "q2", "type": "mcq", "correct": false, "value": 0, "correct_answer": 2,
+      "explanation": "tenantByHost now returns Tenant (non-optional) and throws when find() yields undefined."
+    },
+    { "id": "q3", "type": "mcq", "correct": true, "value": 1, "correct_answer": 1 },
+    { "id": "q4", "type": "mcq", "correct": true, "value": 0, "correct_answer": 0 },
+    { "id": "q5", "type": "tf", "correct": true, "value": false, "correct_answer": false },
+    {
+      "id": "q6", "type": "open", "pass": true,
+      "value": "The change deletes the DEFAULT_TENANT fallback: unknown Host headers used to be mapped to the public/default tenant, and now resolveTenant returns a 404 before calling next(). One failure mode: any legitimate traffic on a host that was relying on the default mapping (e.g. a health check or a not-yet-configured vanity domain) will start getting 404s instead of being served.",
+      "judge": {
+        "score": 4,
+        "feedback": "Covers both required points: the removed fallback and the new 404 rejection, with a concrete failure mode (health checks / unconfigured vanity domains).",
+        "missed_points": ["did not mention the isKnownHost Set-based guard that makes tenantByHost safe to call"]
+      }
+    }
+  ]
+}

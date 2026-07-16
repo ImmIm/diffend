@@ -3,6 +3,29 @@
 All notable changes to diffend are documented here. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
+### Added
+- `diffend-inject.mjs`: shipped zero-dep injector (quiz.json + template → public HTML) that strips
+  `rubric`/`answer`/`explanation`, escapes `<`, and **exits non-zero on any leak** — hosts no longer
+  hand-roll the strip/escape/inject pipeline.
+- `diffend-state.mjs` subcommands `mark-quizzed` (fingerprint-based auto-nudge reset that sticks) and
+  `prune --keep N` (trims results + quiz artifacts per run); the state script is now the single owner
+  of `state.json`.
+- Graded results persisted to `.diffend/results/<ts>.graded.json` (`graded.schema.json`) so
+  `/diffend:report` re-renders without re-grading; judge feedback survives the session.
+- Generator embeds a verbatim `chunk` on **every** question type (schema: optional `chunk` on mcq/tf);
+  `chunk_ref` is a display caption only — no host file re-reads, no line drift.
+### Changed
+- `results.schema.json` `value` accepts `null` (unanswered mcq/tf on a partial submit; grades as incorrect).
+- `judge_model` documented as scoped: fixed to `haiku` on the Claude Code (subagent) adapter, effective
+  only on inline hosts.
+- Generator keeps MCQ options terse (≲10 words) so terminal pickers render reliably.
+### Fixed
+- Secret files (`.env*`, keys, credentials) excluded from diffs by default plus a non-overridable
+  denylist; quiz bootstrap writes `.gitignore` instead of reminding (Phase 1).
+- HTML injection escaping corrected to `\\u003c` (the `&lt;` entity rendered literally); collector/probe
+  invoked by concrete `node` path (Phase 1).
+- Quiz `meta` is workflow-owned (authoritative git values); one UTC clock per run; terminal mode
+  persists results; empty/"idk" open answers short-circuit to 0 without a judge call (Phase 2).
 ### Planned
 - v1.1: Codex CLI adapter (`adapters/codex/`, `build.mjs --target codex`), `--base auto` merge-base mode.
 

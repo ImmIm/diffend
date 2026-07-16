@@ -45,8 +45,9 @@ Collect (each with `-U3` and the exclude pathspec):
 - Untracked (only if `include_untracked`): list with
   `git ls-files -o --exclude-standard -- <pathspec>`; for each file, append
   `git diff --no-index -- /dev/null <file>` (this exits 1 when files differ — that
-  is EXPECTED, not an error; on Windows Git Bash `/dev/null` works, cmd/PowerShell
-  callers use `NUL`). Concatenate all three into the unified `diff`.
+  is EXPECTED, not an error). `/dev/null` is POSIX-only: it works in Git Bash on
+  Windows, but cmd/PowerShell hosts MUST substitute `NUL` for it. Concatenate all
+  three into the unified `diff`.
 - Summaries for meta/cap: `git diff --numstat <same range/pathspec>`.
   `head_sha = git rev-parse HEAD` (keep the FULL 40-char SHA — do not truncate).
   `files` = changed-file count; `lines` = sum of added+removed from numstat.
@@ -92,17 +93,19 @@ TERMINAL:
   `/diffend:report` and history work in terminal mode too — do not keep it only in memory.
 
 HTML:
-- Build the PUBLIC payload: deep-copy `quiz.json`, then DELETE from EVERY question the
-  fields `rubric`, `answer`, and `explanation`. The browser gets ONLY stems, options,
-  and chunks (PRD F3/F4-B). Keep `rubric` and answers ONLY in the session-side quiz.json.
-- Write `.diffend/quiz-<ts>.html` = the shipped quiz template with the PUBLIC payload
-  injected into `<script id="quiz-data" type="application/json">…</script>` (see the
-  template's own header comment). Never hand-write markup. When serializing the payload
-  into the tag, escape every `<` as `\u003c` (backslash-u-0-0-3-c) — a JSON-legal
-  unicode escape that `JSON.parse` restores to `<`, which prevents a code chunk with a
-  literal `</script>` from
-  breaking out of the data tag. Do NOT use the HTML entity `&lt;`: `JSON.parse` does not
-  decode HTML entities, so a chunk containing `<` would render as a literal `&lt;`.
+- Build `.diffend/quiz-<ts>.html` with the SHIPPED INJECTOR — never hand-roll the
+  strip/escape/inject pipeline and never hand-write markup. Run (the host supplies the
+  concrete script and template paths):
+  `node "<plugin-bin>/diffend-inject.mjs" --quiz .diffend/quiz-<ts>.json
+  --template <plugin-templates>/quiz.html --out .diffend/quiz-<ts>.html`.
+  The injector whitelists the public fields (stems, options, chunks, public meta),
+  strips `rubric`/`answer`/`explanation` from every question (the browser gets ONLY
+  stems, options, and chunks — PRD F3/F4-B; answers stay in the session-side
+  quiz.json), escapes every `<` as `\u003c` (a JSON-legal unicode escape that
+  `JSON.parse` restores to `<`; never the HTML entity `&lt;`, which `JSON.parse`
+  does not decode), and exits NON-ZERO if any secret key or a literal `</script`
+  survives serialization. On a non-zero exit, ABORT the HTML path and report the
+  injector's stderr — do NOT fall back to hand-building the page.
 - Run the collector script — the host supplies its concrete invocation, e.g.
   `node "<plugin-bin>/diffend-serve.mjs"` (NOT a bare `diffend-serve`, which is not an
   executable command on every platform) — with args
@@ -121,6 +124,7 @@ HTML:
 5a. DETERMINISTIC, in-session, 0 tokens:
 - MCQ correct iff `answer.value === question.answer` (index match).
 - T/F correct iff `answer.value === question.answer` (boolean match).
+- A `null` value (unanswered MCQ/TF on a partial submit) grades as incorrect.
 5b. OPEN answers → the judge, in ONE batched call (`core/prompts/judge.md`), as a
     SUBAGENT when supported else inline. FIRST pre-filter: any open answer that is empty,
     whitespace-only, or a bare non-answer ("idk", "n/a", "dunno") scores 0 in-session
@@ -128,6 +132,9 @@ HTML:
     answers survive the filter, SKIP the judge call entirely (0 tokens). Otherwise send
     only the survivors: input `{items:[{id, chunk, prompt, rubric, answer}]}`; output
     `{grades:[{id, score, pass, feedback, missed_points}]}`. On invalid JSON, retry ONCE.
+    Judge model: on SUBAGENT hosts the judge's model is pinned by the host's agent
+    definition — the `judge_model` config key takes effect only on INLINE hosts, where
+    this workflow itself selects the model for the judge call.
 
 ## Step 6 — Score and render the report
 Points per question: MCQ/TF = `1` if correct else `0`; open = `score/5`.
@@ -139,12 +146,33 @@ Render in-session:
 
 Example footer: `Score: 7.4/10 (74%) — PASS (threshold 70%)`.
 
-## Step 7 — Update state (resets auto-nudge)
-Write `.diffend/state.json` (authoritative schema in `04-state-hooks-auto-mode.md`):
+Then PERSIST the graded outcome to `.diffend/results/<ts>.graded.json` (contract:
+`core/schemas/graded.schema.json`) so `/diffend:report` can re-render it without
+re-grading or a judge call. Leave the raw `results/<ts>.json` untouched:
 ```json
-{ "last_quizzed_sha": "<git rev-parse HEAD>", "last_quiz_at": "<ISO8601>",
-  "lines_changed": 0, "files_changed": 0 }
+{ "quiz_id": "<ts>", "difficulty": "...", "graded_at": "<UTC now>",
+  "score": { "points": 4.8, "total": 6, "ratio": 0.8, "pass": true, "threshold": 0.7 },
+  "questions": [
+    { "id": "q1", "type": "mcq", "correct": true, "value": 1, "correct_answer": 1 },
+    { "id": "q2", "type": "mcq", "correct": false, "value": 0, "correct_answer": 2,
+      "explanation": "<include on a miss>" },
+    { "id": "q6", "type": "open", "pass": true, "value": "<answer as submitted>",
+      "judge": { "score": 4, "feedback": "...", "missed_points": ["..."] } }
+  ] }
 ```
-Setting `last_quizzed_sha` to the current HEAD and zeroing the counters is what
-resets the auto-nudge in Step 04. Prune `.diffend/results/` to the newest
-`history_keep` files.
+Closed questions record `{id, type, correct, value, correct_answer}` plus
+`explanation` on a miss; open questions record `{id, type, pass, value}` plus
+`judge` when the judge graded them (omit `judge` for answers the 5b pre-filter
+short-circuited).
+
+## Step 7 — Update state (resets auto-nudge)
+Do NOT hand-write `.diffend/state.json` — the state script is its single owner
+(`bump` recomputes counters, so hand-zeroed counters do not stick). Run both
+subcommands (the host supplies the concrete script path):
+- `node "<plugin-bin>/diffend-state.mjs" mark-quizzed` — records the current HEAD
+  and change-set fingerprint so the Stop-hook `check` stays quiet until NEW churn
+  appears after the quiz.
+- `node "<plugin-bin>/diffend-state.mjs" prune --keep <history_keep>` — trims
+  `.diffend/results/*` and `.diffend/quiz-<ts>.*` artifacts to the newest N runs.
+Also run `mark-quizzed` on the `skip: true` path (Step 3) so a trivial diff does
+not keep re-nudging.

@@ -57,11 +57,11 @@ Config resolves **first hit wins**: (1) command args → (2) `<repo>/.diffend/co
 | `difficulty` | `medium` | `easy` \| `medium` \| `hard` | 3 / 6 / 10 questions, scaling depth |
 | `display` | `terminal` | `terminal` \| `html` \| `auto` | delivery surface (`auto` = HTML if a local browser is found) |
 | `base_ref` | `HEAD` | ref \| `auto` | what to diff against; `auto` = merge-base with the default branch |
-| `judge_model` | `haiku` | `haiku` \| `inherit` | open-answer grader model |
+| `judge_model` | `haiku` | `haiku` \| `inherit` | open-answer grader model — **Claude Code adapter: fixed to `haiku`** (the quiz-judge agent definition pins it); the key takes effect only on inline hosts (Codex, v1.1) |
 | `include_untracked` | `true` | bool | include untracked files in the diff |
-| `exclude` | `["*.lock","dist/**","*.snap"]` | glob[] | paths dropped before generation (keeps cost down) |
+| `exclude` | `["*.lock","dist/**","*.snap",".env",".env.*","*.pem","*.key","id_rsa*","credentials.json",".diffend/**"]` | glob[] | paths dropped before generation (cost + secrecy; a secret-file denylist is applied even if you override this) |
 | `pass_threshold` | `0.7` | 0–1 | fraction correct to pass |
-| `history_keep` | `20` | int | results files retained under `.diffend/results/` |
+| `history_keep` | `20` | int | quiz runs retained (results + quiz artifacts; pruned post-quiz by `diffend-state prune`) |
 
 **Gitignore.** All state/artifacts live under `.diffend/`. Ignore everything except the committable
 config:
