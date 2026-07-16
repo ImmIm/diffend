@@ -30,8 +30,9 @@
   template never reads or surfaces those keys.
 
   INJECTION: the injector replaces the text inside the #quiz-data script tag
-  with the serialized public payload, escaping EVERY "<" as "&lt;" (JSON-legal;
-  JSON.parse restores it) so a literal script-closing sequence inside a code
+  with the serialized public payload, escaping EVERY "<" as "\u003c" (a JSON-legal unicode escape that
+  JSON.parse restores to "<"; the HTML entity "&lt;" would NOT work, JSON.parse does
+  not decode entities) so a literal script-closing sequence inside a code
   chunk cannot break out of the data tag. The template does nothing special
   beyond JSON.parse(el.textContent).
 
@@ -132,7 +133,7 @@
 </footer>
 
 <!-- Claude injects ONLY the public payload here (rubrics/answers/explanations stripped).
-     Injector MUST escape every "<" as &lt; so a code chunk cannot break out of this tag. -->
+     Injector MUST escape every "<" as \u003c (a JSON unicode escape, NOT &lt;) so a chunk cannot break out. -->
 <script id="quiz-data" type="application/json">
 {"quiz_id":"","meta":{},"questions":[]}
 </script>

@@ -10,7 +10,7 @@ Read `<repo-root>/.diffend/config.json`; create it from these defaults if missin
 ```json
 { "mode":"on-demand","strict":false,"auto_threshold_lines":40,"difficulty":"medium",
   "display":"terminal","base_ref":"HEAD","judge_model":"haiku","include_untracked":true,
-  "exclude":["*.lock","dist/**","*.snap"],"pass_threshold":0.7,"history_keep":20 }
+  "exclude":["*.lock","dist/**","*.snap",".env",".env.*","*.pem","*.key","id_rsa*","credentials.json",".diffend/**"],"pass_threshold":0.7,"history_keep":20 }
 ```
 
 ## 2. Apply edits

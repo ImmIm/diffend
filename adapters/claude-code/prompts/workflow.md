@@ -15,7 +15,7 @@ the adapter), (4) built-in defaults:
 { "mode": "on-demand", "strict": false, "auto_threshold_lines": 40,
   "difficulty": "medium", "display": "terminal", "base_ref": "HEAD",
   "judge_model": "haiku", "include_untracked": true,
-  "exclude": ["*.lock", "dist/**", "*.snap"], "pass_threshold": 0.7,
+  "exclude": ["*.lock", "dist/**", "*.snap", ".env", ".env.*", "*.pem", "*.key", "id_rsa*", "credentials.json", ".diffend/**"], "pass_threshold": 0.7,
   "history_keep": 20 }
 ```
 Args: positional `easy|medium|hard` sets `difficulty`; `--base <ref>` sets `base_ref`;
@@ -28,8 +28,16 @@ Resolve `BASE`:
   then `master`); `BASE=$(git merge-base HEAD <default-branch>)`.
 - otherwise → `BASE=<base_ref>` (a branch/tag/sha).
 
+If the resolved BASE equals HEAD (e.g. `--base <current-branch>`), the committed range
+is empty — print a one-line notice that only uncommitted working-tree changes are being
+quizzed, so the user isn't surprised the committed branch work wasn't included.
+
 Apply `exclude` globs as git pathspecs on every diff command, e.g.:
 `-- . ':(exclude)*.lock' ':(exclude)dist/**' ':(exclude)*.snap'`
+ALWAYS also apply this SECRET DENYLIST as `:(exclude)` pathspecs on every diff command,
+even if the user's `exclude` config omits them — this is non-overridable; never feed
+secret files to the model or into an HTML chunk:
+`.env`, `.env.*`, `*.pem`, `*.key`, `id_rsa*`, `*.p12`, `*.pfx`, `credentials.json`.
 
 Collect (each with `-U3` and the exclude pathspec):
 - Committed range (only if `BASE != HEAD`): `git diff -U3 <BASE>..HEAD -- <pathspec>`
@@ -39,9 +47,9 @@ Collect (each with `-U3` and the exclude pathspec):
   `git diff --no-index -- /dev/null <file>` (this exits 1 when files differ — that
   is EXPECTED, not an error; on Windows Git Bash `/dev/null` works, cmd/PowerShell
   callers use `NUL`). Concatenate all three into the unified `diff`.
-- Summaries for meta/cap: `git diff --numstat <same range/pathspec>` and
-  `git diff --stat`. `head_sha = git rev-parse HEAD`. `files` = changed-file count;
-  `lines` = sum of added+removed from numstat.
+- Summaries for meta/cap: `git diff --numstat <same range/pathspec>`.
+  `head_sha = git rev-parse HEAD` (keep the FULL 40-char SHA — do not truncate).
+  `files` = changed-file count; `lines` = sum of added+removed from numstat.
 
 Diff cap (~30K tokens ≈ ~120K chars; ~4 chars per token). If the diff exceeds it:
 include the FULL per-file diff for source files (non-vendored, non-generated) in
@@ -61,8 +69,8 @@ INLINE otherwise. Parse the returned `quiz.json`.
   and STOP.
 
 ## Step 4 — Deliver
-Branch on `display` (`auto` → HTML if a local browser is available via
-`diffend-serve --probe`, else terminal):
+Branch on `display` (`auto` → HTML if a local browser is available — probe with the
+collector's `--probe` mode: **exit 0 = browser available, non-zero = none** — else terminal):
 
 TERMINAL:
 - MCQ / T/F: ask each via the host's interactive multiple-choice prompt (≤4 options;
@@ -75,13 +83,20 @@ HTML:
   fields `rubric`, `answer`, and `explanation`. The browser gets ONLY stems, options,
   and chunks (PRD F3/F4-B). Keep `rubric` and answers ONLY in the session-side quiz.json.
 - Write `.diffend/quiz-<ts>.html` = the shipped quiz template with the PUBLIC payload
-  injected into `<script id="quiz-data" type="application/json">…</script>` (see
-  `05-html-template.md`). Never hand-write markup.
-- Run (bin is on PATH): `diffend-serve --quiz .diffend/quiz-<ts>.html
-  --out .diffend/results/<ts>.json --timeout 590`. The call BLOCKS until the page
-  POSTs or times out; the host must allow this command to block that long (keep the
-  collector `--timeout` below the host's command-execution cap). On timeout, print
-  "quiz abandoned" and STOP (no hang).
+  injected into `<script id="quiz-data" type="application/json">…</script>` (see the
+  template's own header comment). Never hand-write markup. When serializing the payload
+  into the tag, escape every `<` as `\u003c` (backslash-u-0-0-3-c) — a JSON-legal
+  unicode escape that `JSON.parse` restores to `<`, which prevents a code chunk with a
+  literal `</script>` from
+  breaking out of the data tag. Do NOT use the HTML entity `&lt;`: `JSON.parse` does not
+  decode HTML entities, so a chunk containing `<` would render as a literal `&lt;`.
+- Run the collector script — the host supplies its concrete invocation, e.g.
+  `node "<plugin-bin>/diffend-serve.mjs"` (NOT a bare `diffend-serve`, which is not an
+  executable command on every platform) — with args
+  `--quiz .diffend/quiz-<ts>.html --out .diffend/results/<ts>.json --timeout 590`. The
+  call BLOCKS until the page POSTs or times out; the host must allow this command to
+  block that long (keep the collector `--timeout` below the host's command-execution
+  cap). On timeout, print "quiz abandoned" and STOP (no hang).
 - Read `.diffend/results/<ts>.json`.
 
 ## Step 5 — Grade

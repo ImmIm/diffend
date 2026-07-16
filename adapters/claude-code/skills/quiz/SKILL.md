@@ -22,15 +22,21 @@ Raw arguments: `$ARGUMENTS`
    ```json
    { "mode":"on-demand","strict":false,"auto_threshold_lines":40,"difficulty":"medium",
      "display":"terminal","base_ref":"HEAD","judge_model":"haiku","include_untracked":true,
-     "exclude":["*.lock","dist/**","*.snap"],"pass_threshold":0.7,"history_keep":20 }
+     "exclude":["*.lock","dist/**","*.snap",".env",".env.*","*.pem","*.key","id_rsa*","credentials.json",".diffend/**"],"pass_threshold":0.7,"history_keep":20 }
    ```
 Merge key-by-key; a higher-priority source wins. Print the resolved `difficulty`, `base_ref`,
 `display`, `judge_model`.
 
 ## 3. First-run bootstrap
 If `<repo-root>/.diffend/` does not exist, create it and write the built-in defaults above to
-`<repo-root>/.diffend/config.json`. Remind the user to add `.diffend/` to `.gitignore` (keeping
-`config.json` tracked).
+`<repo-root>/.diffend/config.json`. Then protect the answer-bearing artifacts: if
+`<repo-root>/.gitignore` has no `.diffend/` rule, APPEND these two lines (create the file if
+absent). This keeps `quiz-*.json` (which holds answers/rubrics) out of git while keeping the
+committable config tracked — do NOT just remind the user; actually write it:
+```gitignore
+.diffend/
+!.diffend/config.json
+```
 
 ## 4. Execute the canonical workflow
 Read `${CLAUDE_PLUGIN_ROOT}/prompts/workflow.md` and follow it exactly, passing the effective
@@ -38,10 +44,16 @@ config. That file owns all quiz logic (diff collection → generator subagent �
 → grading → report). Do not reimplement it here.
 
 ## 5. HTML / auto display
-HTML mode is available. When `display` resolves to `html` (or `auto` finds a browser via
-`diffend-serve --probe`), the workflow (Step 4) writes `.diffend/quiz-<ts>.html` and runs the
-`diffend-serve` collector, which **blocks until you submit in the browser or it times out**.
-Run that collector command with a Bash tool timeout of **600000 ms** (the maximum); the workflow
-passes the collector `--timeout 590` so it self-terminates cleanly *before* the tool cap. Without
-the long tool timeout the collector is killed early and the quiz looks like it hung. `auto` falls
-back to terminal when no local browser is detected.
+HTML mode is available. Invoke the collector and probe by their concrete script path — a bare
+`diffend-serve` is NOT an executable command on every platform — as
+`node "${CLAUDE_PLUGIN_ROOT}/bin/diffend-serve.mjs" <args>`. The shipped quiz template is at
+`${CLAUDE_PLUGIN_ROOT}/templates/quiz.html`.
+- `display: auto` → probe first:
+  `node "${CLAUDE_PLUGIN_ROOT}/bin/diffend-serve.mjs" --probe` (exit 0 = a local browser is
+  available → use HTML; non-zero → fall back to terminal).
+- HTML → the workflow (Step 4) writes `.diffend/quiz-<ts>.html` (payload injected with `<`
+  escaped as `\u003c`, never `&lt;`) and runs the collector, which **blocks until you submit or
+  it times out**. Run that collector command with a Bash tool timeout of **600000 ms** (the
+  maximum); the workflow passes the collector `--timeout 590` so it self-terminates cleanly
+  *before* the tool cap. Without the long tool timeout the collector is killed early and the quiz
+  looks like it hung.

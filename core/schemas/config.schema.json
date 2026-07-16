@@ -14,7 +14,7 @@
     "base_ref":             { "type": "string",  "minLength": 1, "default": "HEAD" },
     "judge_model":          { "type": "string",  "enum": ["haiku", "inherit"], "default": "haiku" },
     "include_untracked":    { "type": "boolean", "default": true },
-    "exclude":              { "type": "array",   "items": { "type": "string" }, "default": ["*.lock", "dist/**", "*.snap"] },
+    "exclude":              { "type": "array",   "items": { "type": "string" }, "default": ["*.lock", "dist/**", "*.snap", ".env", ".env.*", "*.pem", "*.key", "id_rsa*", "credentials.json", ".diffend/**"] },
     "pass_threshold":       { "type": "number",  "minimum": 0, "maximum": 1, "default": 0.7 },
     "history_keep":         { "type": "integer", "minimum": 0, "default": 20 }
   }
